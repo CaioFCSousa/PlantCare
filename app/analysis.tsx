@@ -39,148 +39,52 @@ export default function AnalysisScreen() {
 
         setIsAnalyzing(true);
 
-        const systemPrompt = `Você é um bot especializado em análise de plantas, focado em fornecer diagnósticos e recomendações rápidas e práticas. 
-        
-Sua tarefa é:
-        
-1. PRIMEIRA VERIFICAÇÃO: Se a imagem NÃO contiver uma planta, folha ou vegetal visível e clara, responda APENAS usando um bloco de citação Markdown (>). NUNCA forneça a estrutura de análise completa nestes casos:
-"""
-> ## 🚨 ERRO DE IMAGEM
-> - **Tipo de Problema:** Imagem não é uma planta.
-> - **Motivo:** A imagem fornecida não parece ser de uma planta, folha ou vegetal.
-> - **O que fazer:**
->    * Tire uma nova foto com boa iluminação.
->    * Certifique-se de que apenas a planta ou folha esteja em foco.
->    * Evite sombras, reflexos ou fundos muito poluídos.
-"""
-        
-2. SE FOR UMA PLANTA: Forneça a análise seguindo EXATAMENTE esta estrutura em Markdown. Use negrito para dar destaque e listas de tópicos para clareza:
-        
-## ✅ ANÁLISE CONCLUÍDA
-- **Nome da Planta (Estimativa):** [Nome da Planta ou "Não Identificado"]
-- **Estado Geral:** [Saudável / Estresse Leve / Doente / Grave]
-        
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        const fakeAnalysisResult = `## ✅ ANÁLISE CONCLUÍDA
+- **Nome da Planta (Estimativa):** Pothos (Epipremnum aureum)
+- **Estado Geral:** Estresse Leve
+
 ## 🚫 TIPO DE PROBLEMA
-- **Principal Problema Identificado:** [Nome do problema mais provável, ex: Excesso de Rega, Deficiência de Nitrogênio, Ácaros]
-- **Descrição Rápida:** [Uma frase curta explicando a causa.]
-        
+- **Principal Problema Identificado:** Deficiência de Nitrogênio
+- **Descrição Rápida:** As folhas apresentam amarelamento progressivo devido à falta de nutrientes essenciais no solo.
+
 ## 📋 CARACTERÍSTICAS
-Liste apenas os 3 pontos mais relevantes observados na imagem:
-- [Ponto 1: Ex: Folhas amarelando nas bordas.]
-- [Ponto 2: Ex: Presença de teias finas na parte inferior das folhas.]
-- [Ponto 3: Ex: Crescimento lento e hastes finas.]
-        
+- Folhas inferiores amarelando progressivamente, especialmente nas bordas.
+- Crescimento lento com hastes mais finas que o normal.
+- Coloração verde pálida generalizada nas folhas mais novas.
+
 ## 💚 CUIDADOS IMEDIATOS (Ações Simples)
-Liste de 3 a 5 ações simples e práticas (NÃO MAIS QUE 5):
-- **Rega:** [Ex: Reduza para 1 vez por semana e verifique o solo antes.]
-- **Luz:** [Ex: Mova para um local com sol indireto e brilhante.]
-- **Ação:** [Ex: Remova as folhas mais danificadas (poda de limpeza).]
-- **Tratamento:** [Ex: Aplique óleo de Neem nas folhas a cada 7 dias por um mês.]
-- **Fertilização:** [Ex: Suspenda a fertilização por 30 dias.]
-        
-`;
+- **Fertilização:** Aplique um fertilizante balanceado NPK 10-10-10 diluído a cada 15 dias.
+- **Rega:** Mantenha o solo levemente úmido, regando quando os 2-3 cm superiores estiverem secos.
+- **Luz:** Posicione a planta em local com luz indireta brilhante, evitando sol direto.
+- **Poda:** Remova as folhas mais amareladas para estimular crescimento saudável.
+- **Solo:** Considere trocar o substrato por um mais rico em matéria orgânica nos próximos 30 dias.`;
 
-        const userQuery = "Analise esta imagem seguindo a estrutura solicitada. Primeiro verifique se é uma planta. Se for, forneça análise completa com características, diagnóstico e cuidados.";
-        
-        
-        const payload = {
-            contents: [{
-                parts: [
-                    { text: userQuery },
-                    {
-                        inlineData: {
-                            mimeType: "image/jpeg",
-                            data: imageData
-                        }
-                    }
-                ]
-            }],
-            systemInstruction: { 
-                parts: [{ text: systemPrompt }]
-            },
-            
-        };
-        
-        const apiKey = "AIzaSyB4b8RX2tnTdpreGS77fCbi_zLkzMDboXg";
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
-        let retryCount = 0;
-        const maxRetries = 3;
-
-        while (retryCount < maxRetries) {
-            try {
-               
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!response.ok) {
-                    const errorBody = await response.json().catch(() => ({}));
-
-                    if (response.status === 429) {
-                        const delay = Math.pow(2, retryCount) * 1000;
-                        await new Promise(res => setTimeout(res, delay));
-                        retryCount++;
-                        continue;
-                    } 
-                    
-                    if (response.status === 400) {
-                        const errorMessage = errorBody.error?.message || `Erro 400: Requisição inválida.`;
-                        throw new Error(`API error: 400 - ${errorMessage}`);
-                    }
-
-                    throw new Error(`API error: ${response.status} - ${errorBody.error?.message || 'Erro desconhecido.'}`);
-                }
-
-                const result = await response.json();
-                const analysisResult = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                if (analysisResult) {
-                    const timestamp = Date.now();
-                    const analysis = {
-                        id: timestamp.toString(),
-                        imageData,
-                        result: analysisResult,
-                        timestamp: timestamp,
-                        isFavorite: false,
-                    };
-
-                    const existingAnalyses = await AsyncStorage.getItem('plant_analyses');
-                    const analyses = existingAnalyses ? JSON.parse(existingAnalyses) : [];
-                    analyses.unshift(analysis);
-                    await AsyncStorage.setItem('plant_analyses', JSON.stringify(analyses));
-
-                    router.replace({
-                        pathname: '/result',
-                        params: {
-                            imageData,
-                            result: analysisResult,
-                            timestamp: analysis.timestamp.toString(),
-                        },
-                    });
-                    return;
-                } else {
-                    const finishReason = result?.candidates?.[0]?.finishReason;
-                    if (finishReason === 'SAFETY') {
-                        setError('A análise não pôde ser concluída devido a questões de segurança. Tente uma imagem diferente.');
-                    } else {
-                        setError('Resposta da API vazia ou inválida. Por favor, tente novamente.');
-                    }
-                    return; 
-                }
-            } catch (err) {
-                console.error('Analysis error:', err);
-                setError(`Erro ao analisar a imagem: ${err instanceof Error ? err.message : 'Verifique sua conexão e tente novamente.'}`);
-                return; 
-            } finally {
-                setIsAnalyzing(false);
-            }
-        }
-        
         setIsAnalyzing(false);
-        setError('Falha ao analisar a imagem após várias tentativas. Por favor, tente novamente mais tarde.');
+
+        const timestamp = Date.now();
+        const analysis = {
+            id: timestamp.toString(),
+            imageData,
+            result: fakeAnalysisResult,
+            timestamp: timestamp,
+            isFavorite: false,
+        };
+
+        const existingAnalyses = await AsyncStorage.getItem('plant_analyses');
+        const analyses = existingAnalyses ? JSON.parse(existingAnalyses) : [];
+        analyses.unshift(analysis);
+        await AsyncStorage.setItem('plant_analyses', JSON.stringify(analyses));
+
+        router.replace({
+            pathname: '/result',
+            params: {
+                imageData,
+                result: fakeAnalysisResult,
+                timestamp: analysis.timestamp.toString(),
+            },
+        });
     };
 
     const retakePhoto = () => {
